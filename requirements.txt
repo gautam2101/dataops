@@ -1,0 +1,86 @@
+
+# ==========================================
+# 1. Backend and API
+# ==========================================
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-multipart
+
+# ==========================================
+# 2. Frontend
+# ==========================================
+streamlit
+requests
+
+# ==========================================
+# 3. AI Frameworks and Agent Orchestration
+# ==========================================
+langchain
+langchain-core
+langchain-community
+langchain-text-splitters
+langgraph
+langsmith
+
+# ==========================================
+# 4. LLM Providers
+# ==========================================
+langchain-ollama
+langchain-groq
+langchain-huggingface
+huggingface-hub
+transformers
+accelerate
+
+# ==========================================
+# 5. Embeddings and RAG
+# ==========================================
+sentence-transformers
+torch
+numpy
+
+# ==========================================
+# 6. Vector Database
+# ==========================================
+faiss-cpu
+chromadb
+langchain-chroma
+langchain-community
+
+# ==========================================
+# 7. MCP Integration
+# ==========================================
+mcp
+
+# ==========================================
+# 8. Snowflake Integration
+# ==========================================
+snowflake-connector-python
+
+# ==========================================
+# 9. Data Engineering and Processing
+# ==========================================
+pyspark
+pandas
+pyarrow
+sqlalchemy
+sqlglot
+
+# ==========================================
+# 10. Configuration and Utilities
+# ==========================================
+python-dotenv
+pypdf
+beautifulsoup4
+tenacity
+psutil
+
+# ==========================================
+# 11. Testing and Code Quality
+# ==========================================
+pytest
+pytest-asyncio
+httpx
+ruff
