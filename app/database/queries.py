@@ -92,3 +92,21 @@ def get_incidents_by_pipeline(pipeline_name: str):
     conn.close()
 
     return [dict(row) for row in results]
+
+
+def get_all_pipeline_names():
+
+    conn = get_db_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        SELECT DISTINCT pipeline_name
+        FROM pipeline_runs
+        ORDER BY pipeline_name
+    """)
+
+    results = cursor.fetchall()
+
+    conn.close()
+
+    return [row["pipeline_name"] for row in results]
