@@ -1,440 +1,751 @@
-# DataOps AI – Intelligent Data Pipeline Troubleshooting Assistant
+# 🤖 DataOps AI — Intelligent Data Pipeline Troubleshooting Assistant
 
-An AI-powered assistant designed to help Data Engineers investigate, troubleshoot, and resolve data pipeline failures using LLMs, RAG, Agentic AI, and real-time data platform integrations.
+![Python](https://img.shields.io/badge/Python-3.13-blue)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688)
+![Streamlit](https://img.shields.io/badge/Streamlit-Frontend-FF4B4B)
+![Agentic AI](https://img.shields.io/badge/Agentic-AI-purple)
+![Status](https://img.shields.io/badge/Status-Active%20Development-orange)
 
-## 1. Project Overview
+## 📌 Project Overview
 
-DataOps AI is an intelligent troubleshooting platform that helps Data Engineers identify why data pipelines fail, run slowly, or produce unexpected results.
+DataOps AI is an intelligent data pipeline troubleshooting assistant designed to help Data Engineers investigate pipeline failures, identify root causes, analyze historical incidents, and generate actionable recommendations.
 
-Instead of manually investigating logs, checking execution history, and searching documentation, engineers can ask questions in natural language.
+The project combines Data Engineering, Generative AI, Agentic AI, Retrieval-Augmented Generation (RAG), and Model Context Protocol (MCP) to build a centralized troubleshooting platform for:
 
-The system aims to collect relevant pipeline information, analyze errors, retrieve historical incidents, and generate evidence-based root cause analysis with recommended solutions.
+- Snowflake
+- dbt
+- Apache Airflow
+- PySpark
+- Batch and incremental pipelines
+- Real-time streaming pipelines
 
-**Example:**
+The project currently has a working local prototype and is evolving toward a multi-agent diagnostic platform.
 
-A Data Engineer asks:
+---
 
-> Why did my PySpark pipeline fail during the transformation stage?
+## 🎯 Business Problem
 
-DataOps AI aims to:
+Data Engineers frequently face production issues such as:
 
-1. Identify the relevant pipeline execution.
-2. Retrieve execution logs and error messages.
-3. Analyze Spark exceptions and execution details.
-4. Search technical documentation and historical incidents.
-5. Identify the probable root cause.
-6. Recommend corrective actions.
-7. Request human approval before sensitive production operations.
+- Pipeline and job failures
+- Out-of-memory errors
+- Slow SQL queries
+- Data skew and partitioning issues
+- Airflow DAG failures
+- dbt model and test failures
+- Snowflake warehouse performance issues
+- Data quality issues
+- Streaming pipeline failures
+- Schema changes
 
-## 2. Business Problem
+Investigating these issues manually requires engineers to access multiple platforms, analyze logs, review historical incidents, and identify possible root causes.
 
-In production data engineering environments, pipelines can fail for multiple reasons:
+DataOps AI aims to reduce manual investigation effort by centralizing diagnostic information and providing evidence-based troubleshooting recommendations.
 
-- Data quality issues.
-- Schema mismatches.
-- Null values and duplicate records.
-- Spark executor failures.
-- Memory and resource limitations.
-- Data skew and shuffle problems.
-- SQL query failures.
-- Snowflake warehouse issues.
-- API and connectivity failures.
-- Airflow DAG execution failures.
+---
 
-Engineers often need to investigate multiple systems independently.
+## 🚀 Project Objectives
 
-This process consumes time and delays downstream reporting, analytics, and business operations.
+- Automate repetitive pipeline investigation tasks.
+- Reduce manual troubleshooting effort.
+- Identify recorded and potential root causes.
+- Analyze historical incidents.
+- Generate actionable recommendations.
+- Improve pipeline reliability.
+- Support multiple data engineering platforms.
+- Reduce unnecessary LLM calls.
+- Minimize AI hallucinations.
+- Enable intelligent cross-platform investigation.
+- Support human approval for sensitive operations.
 
-### Our Solution
+---
 
-Build a centralized AI-powered troubleshooting assistant that connects with data engineering platforms and provides:
+## ✨ Current Features
 
-- Automated log analysis.
-- Root cause identification.
-- Historical incident retrieval.
-- Technical documentation search.
-- Intelligent troubleshooting recommendations.
-- Multi-agent investigation.
-- Human approval for sensitive operations.
+- Interactive Streamlit chat interface.
+- FastAPI backend.
+- Local LLM integration using Ollama.
+- LangChain integration.
+- SQLite database for pipeline metadata.
+- Historical incident storage.
+- Pipeline identification.
+- Pipeline context retrieval.
+- Context-aware prompt generation.
+- Standalone context-aware chat service.
+- API execution-time monitoring.
+- LLM processing-time monitoring.
+- Pipeline status and error retrieval.
+- Recorded root cause retrieval.
+- AI-generated troubleshooting recommendations.
 
-## 3. System Architecture
+---
 
-```text
-                 Data Engineer
-                       |
-                       v
-                 Streamlit UI
-                       |
-                       v
-                  FastAPI
-                       |
-                       v
-               LangGraph Workflow
-                       |
-          +------------+-------------+
-          |            |             |
-          v            v             v
-      Airflow       Spark          SQL
-       Agent        Agent          Agent
-          |            |             |
-          +------------+-------------+
-                       |
-                       v
-                   RAG Agent
-                       |
-              +--------+--------+
-              |                 |
-              v                 v
-          Embeddings        Vector DB
-              |                 |
-              +--------+--------+
-                       |
-                       v
-                Root Cause Analysis
-                       |
-                       v
-                Human Approval
-                       |
-                       v
-               Recommended Action
+## 🏗️ Target System Architecture
+
+The following architecture represents the planned end-to-end system.
+
+```mermaid
+flowchart TD
+    U[Data Engineer] --> UI[Streamlit UI]
+    UI --> API[FastAPI Backend]
+    API --> R[Intent Router]
+
+    R -->|Factual Question| D[Python and SQL Tools]
+    R -->|Complex Investigation| S[LangGraph Supervisor]
+
+    S --> SF[Snowflake Agent]
+    S --> DBT[dbt Agent]
+    S --> AF[Airflow Agent]
+    S --> SP[PySpark Agent]
+
+    SF --> MCP[MCP Tool Layer]
+    DBT --> MCP
+    AF --> MCP
+    SP --> MCP
+
+    MCP --> E[Evidence Collection]
+
+    KB[(RAG Knowledge Base)] --> E
+    IH[(Historical Incidents)] --> E
+
+    E --> LLM[LLM Analysis]
+    LLM --> V[Response Validation]
+
+    D --> O[Final Response]
+    V --> O
+
+    O --> H[Human Approval for Sensitive Actions]
 ```
 
-### Data Sources and Integrations
+---
 
-The planned system will connect with:
+## 🧠 Agentic AI Architecture
 
-- Apache Airflow – DAG execution status and task logs.
-- Apache Spark – application logs and execution information.
-- Snowflake – warehouse queries and query history.
-- SQLite – incident metadata and troubleshooting history.
-- Vector Database – technical documentation and historical incident retrieval.
+The planned multi-agent architecture uses specialized agents to investigate issues across different data engineering platforms.
 
-## 4. Technology Stack
+### Supervisor Agent
 
-| Component | Technology | Purpose |
+- Understand user intent.
+- Identify the affected platform.
+- Select appropriate diagnostic tools.
+- Coordinate specialized agents.
+- Collect and validate evidence.
+- Generate consolidated troubleshooting reports.
+
+### Snowflake Agent
+
+- Analyze failed SQL queries.
+- Investigate slow-running queries.
+- Analyze query history.
+- Monitor warehouse performance.
+- Investigate data loading failures.
+- Analyze credit consumption.
+- Recommend SQL optimization.
+- Investigate warehouse resource utilization.
+
+### dbt Agent
+
+- Analyze failed dbt models.
+- Investigate failed data quality tests.
+- Analyze incremental model issues.
+- Investigate source freshness.
+- Analyze model dependencies.
+- Identify schema-related failures.
+- Analyze `manifest.json`.
+- Analyze `run_results.json`.
+- Recommend transformation improvements.
+
+### Airflow Agent
+
+- Investigate failed DAGs.
+- Analyze task execution logs.
+- Identify failed tasks.
+- Investigate retry failures.
+- Analyze scheduler issues.
+- Investigate long-running tasks.
+- Identify dependency failures.
+- Analyze pipeline execution delays.
+
+### PySpark Agent
+
+- Investigate driver and executor memory issues.
+- Analyze OutOfMemoryError.
+- Identify data skew.
+- Analyze partition sizes.
+- Investigate shuffle bottlenecks.
+- Analyze failed stages and tasks.
+- Analyze Spark event logs.
+- Investigate streaming failures.
+- Analyze checkpoint and watermark-related issues.
+
+---
+
+## ⚡ Hybrid Intelligence Architecture
+
+Not every question requires an LLM.
+
+DataOps AI is designed to use deterministic Python and SQL operations for factual questions and LLM-based analysis for complex investigations.
+
+```mermaid
+flowchart TD
+    Q[User Question] --> I[Intent Identification]
+
+    I -->|Factual Question| P[Python and SQL]
+    I -->|Complex Question| A[Agentic AI]
+
+    P --> DB[(Metadata Database)]
+    A --> T[Diagnostic Tools]
+    A --> R[RAG Knowledge Base]
+
+    T --> L[LLM Analysis]
+    R --> L
+
+    DB --> V[Response Validation]
+    L --> V
+
+    V --> O[Final Answer]
+```
+
+| User Question | LLM Required |
+|---|---|
+| What is the pipeline status? | No |
+| Show all failed pipelines | No |
+| What error occurred? | No |
+| What is the recorded root cause? | No |
+| Show historical incidents | No |
+| How can I optimize this Spark job? | Useful |
+| Why is my pipeline running slowly? | Useful with diagnostic evidence |
+| Investigate a cross-platform failure | Useful with diagnostic tools |
+
+### Expected Benefits
+
+- Faster factual responses.
+- Reduced LLM processing overhead.
+- Improved factual accuracy.
+- Reduced hallucinations.
+- Lower infrastructure requirements.
+- More reliable troubleshooting.
+
+---
+
+## 🔍 Example End-to-End Investigation
+
+Consider a production data pipeline:
+
+```mermaid
+flowchart LR
+    A[Airflow] --> B[PySpark]
+    B --> C[Snowflake]
+    C --> D[dbt]
+    D --> E[Business Dashboard]
+```
+
+### User Question
+
+> Why is today's sales dashboard not updated?
+
+### Example Agent Investigation
+
+| Agent | Investigation | Example Finding |
 |---|---|---|
-| Frontend | Streamlit | User interface |
-| Backend | FastAPI | API services |
-| LLM | Qwen3 4B | Local language model |
-| LLM Runtime | Ollama | Local model execution |
-| LLM Framework | LangChain | LLM integration |
-| Agent Orchestration | LangGraph | Stateful agent workflows |
-| Embeddings | Sentence Transformers | Text embeddings |
-| Vector Database | Qdrant (planned) | Semantic search |
-| Metadata Database | SQLite | Incident metadata |
-| Data Warehouse | Snowflake | Warehouse integration |
-| Processing | PySpark | Data processing investigation |
-| Pipeline Orchestration | Airflow | Pipeline execution investigation |
-| Tool Integration | MCP | Standardized tool access |
-| Deployment | Docker | Containerization (planned) |
+| Airflow | DAG execution | DAG failed |
+| PySpark | Data processing | Completed successfully |
+| Snowflake | Data loading | Raw data available |
+| dbt | Transformation | Model failed |
+| Supervisor | Evidence analysis | Missing source column |
 
-## 5. Project Structure
+### Example Final Recommendation
+
+- Root cause: dbt transformation failed because of a missing source column.
+- Business impact: Sales reporting table was not updated.
+- Recommended action: Investigate source schema changes and update the affected model.
+- Preventive action: Implement schema validation and data contracts.
+
+This is an illustrative scenario for the planned cross-platform investigation capability.
+
+---
+
+## 🛠️ Technology Stack
+
+| Category | Technology |
+|---|---|
+| Programming Language | Python, SQL |
+| Backend | FastAPI |
+| Frontend | Streamlit |
+| Local LLM | Ollama |
+| LLM Models | Qwen, Llama |
+| LLM Framework | LangChain |
+| Agent Orchestration | LangGraph |
+| Tool Integration | MCP |
+| Data Warehouse | Snowflake |
+| Data Transformation | dbt Core |
+| Workflow Orchestration | Apache Airflow |
+| Distributed Processing | PySpark |
+| Metadata Database | SQLite |
+| Vector Database | ChromaDB / FAISS |
+| Embeddings | Sentence Transformers |
+| Knowledge Retrieval | RAG |
+| AI Observability | LangSmith / Langfuse |
+| Monitoring | Python Logging |
+| Containerization | Docker |
+| Version Control | Git and GitHub |
+
+The stack includes both implemented technologies and planned integrations.
+
+---
+
+## 📂 Project Structure
 
 ```text
 dataops/
 │
 ├── app/
 │   ├── __init__.py
-│   └── main.py
-│
-├── frontend/
-│   └── streamlit_app.py
-│
-├── requirements.txt
-├── snowflake_test.py
-├── .gitignore
-└── README.md
-```
-
-Additional folders and modules will be introduced as the project grows.
-
-Planned modules include:
-
-```text
-dataops/
-│
-├── app/
 │   ├── main.py
-│   ├── config.py
+│   │
 │   ├── database/
-│   ├── agents/
-│   ├── tools/
-│   ├── rag/
-│   ├── graph/
-│   └── mcp/
+│   │   ├── __init__.py
+│   │   ├── connection.py
+│   │   ├── init_db.py
+│   │   ├── seed_data.py
+│   │   ├── seed_incidents.py
+│   │   └── queries.py
+│   │
+│   └── services/
+│       ├── __init__.py
+│       ├── pipeline_service.py
+│       ├── prompt_service.py
+│       └── chat_service.py
 │
 ├── frontend/
 │   └── streamlit_app.py
 │
 ├── data/
-│   ├── sample_logs/
-│   └── sample_incidents/
+│   └── dataops.db
 │
-├── tests/
-│
-├── requirements.txt
 ├── snowflake_test.py
-├── .env.example
+├── requirements.txt
 ├── .gitignore
 └── README.md
 ```
 
-## 6. Prerequisites
+Some service modules are currently under local development and may not yet be available in the remote repository.
 
-Install the following:
+---
 
-- Python 3.13 or a compatible Python version.
-- Git.
-- VS Code.
-- Ollama.
-- Snowflake account (Free Edition is sufficient for the initial integration).
+## ⚙️ Installation and Setup
 
-### Install Ollama
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/gautam2101/dataops.git
+cd dataops
+```
+
+### 2. Create Virtual Environment
+
+```bash
+python -m venv .venv
+```
+
+### 3. Activate Virtual Environment
+
+Windows PowerShell:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Linux or macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+### 4. Install Dependencies
+
+```bash
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
+```
+
+Verify dependencies:
+
+```bash
+python -m pip check
+```
+
+### 5. Install Ollama
 
 Download Ollama:
 
 https://ollama.com/download
 
-Pull the Qwen3 model:
+Install the model configured in the application.
 
-```powershell
+```bash
 ollama pull qwen3:4b
 ```
 
-Verify the model:
+Alternatively, for model benchmarking:
 
-```powershell
+```bash
+ollama pull llama3
+```
+
+Check available models:
+
+```bash
 ollama list
 ```
 
-## 7. Local Setup
+The final LLM selection is currently under evaluation.
 
-### Step 1: Clone the repository
+### 6. Initialize the Database
 
-```powershell
-git clone https://github.com/gautam2101/dataops.git
+```bash
+python -m app.database.init_db
 ```
 
-Move into the project directory:
+Insert sample pipeline records:
 
-```powershell
-cd dataops
+```bash
+python -m app.database.seed_data
 ```
 
-### Step 2: Create a virtual environment
+Insert historical incidents:
 
-```powershell
-python -m venv .venv
+```bash
+python -m app.database.seed_incidents
 ```
 
-Activate it:
+Run the seed scripts only once on a fresh database to avoid duplicate records.
 
-```powershell
-.venv\Scripts\Activate.ps1
-```
+### 7. Start FastAPI Backend
 
-### Step 3: Install dependencies
-
-```powershell
-python -m pip install --upgrade pip
-```
-
-Install project dependencies:
-
-```powershell
-python -m pip install -r requirements.txt
-```
-
-### Step 4: Verify dependencies
-
-```powershell
-python -m pip check
-```
-
-### Step 5: Verify Ollama
-
-```powershell
-ollama list
-```
-
-Ensure `qwen3:4b` is available.
-
-## 8. Running the Application
-
-The application currently has two main services.
-
-### Terminal 1 – Start FastAPI Backend
-
-From the project root:
-
-```powershell
+```bash
 python -m uvicorn app.main:app --reload --port 8000
 ```
 
-Backend URL:
+API URL:
 
 http://127.0.0.1:8000
 
-API documentation:
+Swagger Documentation:
 
 http://127.0.0.1:8000/docs
 
-Health check:
+### 8. Start Streamlit Frontend
 
-http://127.0.0.1:8000/health
+Open another terminal and activate the virtual environment.
 
-### Terminal 2 – Start Streamlit Frontend
-
-Open another terminal and activate the virtual environment if necessary.
-
-Run:
-
-```powershell
+```bash
 python -m streamlit run frontend/streamlit_app.py
 ```
 
-Frontend URL:
+Application URL:
 
 http://localhost:8501
 
-## 9. Current API Endpoints
+---
 
-### GET /health
+## 🔌 API Endpoints
 
-Checks whether the FastAPI application is running.
-
-Example response:
-
-```json
-{
-  "status": "healthy"
-}
-```
-
-### POST /chat
-
-Accepts a question and generates an answer using the local Qwen3 model through Ollama.
-
-Example request:
-
-```json
-{
-  "question": "What is PySpark? Explain in 3 sentences."
-}
-```
-
-Example response structure:
-
-```json
-{
-  "question": "What is PySpark?",
-  "answer": "PySpark is the Python API for Apache Spark...",
-  "llm_processing_seconds": 25.68,
-  "api_processing_seconds": 25.69
-}
-```
-
-The execution times above are illustrative.
-
-## 10. Logging and Performance Monitoring
-
-The FastAPI backend uses Python's logging module to record application events.
-
-Example:
-
-```text
-2026-12-05 18:10:00 | INFO | app.main | Received chat request
-2026-12-05 18:10:25 | INFO | app.main | LLM processing completed in 25.00 seconds
-2026-12-05 18:10:25 | INFO | app.main | Total API processing time: 25.01 seconds
-```
-
-The application measures:
-
-- LLM processing time.
-- Total API processing time.
-- Request failures and exceptions.
-
-This will help us monitor performance and investigate application issues.
-
-## 11. Implementation Roadmap
-
-The project will be developed incrementally.
-
-| Phase | Implementation | Status |
+| Method | Endpoint | Description |
 |---|---|---|
-| 1 | Project setup and virtual environment | Completed |
-| 2 | FastAPI backend | Implemented |
-| 3 | Ollama and Qwen3 integration | Implemented |
-| 4 | Streamlit frontend | Implemented |
-| 5 | Logging and execution-time monitoring | In progress |
-| 6 | SQLite database integration | Planned |
-| 7 | Snowflake integration | Initial testing |
-| 8 | Sample pipeline logs and incident data | Planned |
-| 9 | Troubleshooting tools | Planned |
-| 10 | RAG implementation | Planned |
-| 11 | MCP server and tools | Planned |
-| 12 | LangGraph multi-agent workflow | Planned |
-| 13 | Human approval workflow | Planned |
-| 14 | Testing and evaluation | Planned |
-| 15 | Docker deployment | Planned |
+| GET | `/health` | Application health check |
+| POST | `/chat` | AI chat interface |
+| GET | `/pipeline/{pipeline_name}` | Retrieve pipeline details |
+| GET | `/pipelines/failed` | Retrieve failed pipelines |
 
-## 12. Future Capabilities
+### Example Request
 
-### Intelligent Root Cause Analysis
+```json
+{
+    "question": "Why did customer_etl fail?"
+}
+```
 
-Analyze pipeline logs and identify probable failure reasons.
+### Context-Aware Service Testing
 
-### RAG-Based Troubleshooting
+```bash
+python -c "from app.services.chat_service import process_chat; import json; print(json.dumps(process_chat('Why did customer_etl fail?'), indent=4))"
+```
 
-Retrieve relevant information from:
+### Example Expected Response
 
-- Spark documentation.
-- Airflow documentation.
-- Snowflake documentation.
-- Internal troubleshooting guides.
-- Historical pipeline incidents.
+```json
+{
+    "question": "Why did customer_etl fail?",
+    "pipeline_name": "customer_etl",
+    "context_available": true,
+    "answer": "The pipeline failed with an OutOfMemoryError. The recorded root cause is insufficient executor memory. Investigate executor memory, partition sizes and data skew before changing Spark configurations."
+}
+```
 
-### Agentic AI
+The example uses synthetic incident data. It is not a verified production diagnosis.
 
-Build specialized agents:
-
-- Airflow Agent.
-- Spark Agent.
-- SQL Agent.
-- RAG Agent.
-
-LangGraph will coordinate these agents and maintain investigation state.
-
-### MCP Integration
-
-Expose data engineering operations through MCP tools so agents can interact with supported systems using standardized interfaces.
-
-### Human-in-the-Loop
-
-Sensitive operations such as restarting production pipelines or retrying failed tasks will require human approval.
-
-## 13. Security Considerations
-
-- Keep API keys and database credentials in environment variables.
-- Never commit `.env` files.
-- Exclude virtual environments and Python cache files from Git.
-- Use read-only database access wherever possible.
-- Require human approval before sensitive production operations.
-- Avoid exposing database credentials or sensitive logs in API responses.
-
-## 14. Project Goal
-
-The ultimate goal is to build a practical, production-oriented AI assistant for Data Engineers that reduces manual troubleshooting effort and improves pipeline reliability.
-
-**DataOps AI = Data Engineering + RAG + Agentic AI + MCP + Intelligent Troubleshooting**
+The context-aware service is currently tested independently before integration with the main chat endpoint.
 
 ---
 
-## Author
+## 📊 LLM Performance Optimization
+
+The project includes LLM performance monitoring to identify inference bottlenecks and improve response efficiency.
+
+### Local CPU Benchmark
+
+| Experiment | LLM Processing Time |
+|---|---:|
+| Qwen3 baseline | 291.71 seconds |
+| LLM configuration optimization | 131.34 seconds |
+| Prompt optimization | 106.06 seconds |
+
+### Observed Results
+
+- Approximately 63.6% reduction in measured LLM latency.
+- Identified local LLM inference as the primary bottleneck.
+- Reduced prompt size.
+- Configured output token limits.
+- Investigated unnecessary reasoning generation.
+- Evaluated alternative local models.
+
+### Current Challenges
+
+- High CPU inference latency.
+- Unnecessary reasoning text.
+- Incomplete responses.
+- Duplicate historical incident records.
+- Incorrect troubleshooting recommendations in some responses.
+
+The latency improvement does not yet represent a validated improvement in overall answer quality.
+
+### Planned Optimizations
+
+- Lightweight model benchmarking.
+- Deterministic intent routing.
+- Direct SQL and Python responses.
+- Context deduplication.
+- Prompt optimization.
+- Response streaming.
+- Request timeouts.
+- Response validation.
+- LLM evaluation.
+
+---
+
+## 📚 Retrieval-Augmented Generation (RAG)
+
+The planned RAG knowledge base will contain:
+
+- Historical pipeline incidents.
+- Snowflake troubleshooting documentation.
+- dbt documentation.
+- Airflow troubleshooting guides.
+- PySpark optimization techniques.
+- Data engineering best practices.
+- Standard operating procedures.
+- Known errors and resolutions.
+
+### RAG Architecture
+
+```mermaid
+flowchart TD
+    D[Technical Documents and Incident History]
+    D --> C[Document Chunking]
+    C --> E[Embedding Model]
+    E --> V[(Vector Database)]
+
+    Q[User Question] --> R[Retriever]
+    V --> R
+    R --> CT[Relevant Context]
+    CT --> L[LLM]
+    L --> A[Grounded Response]
+```
+
+---
+
+## 🔗 Model Context Protocol (MCP)
+
+MCP integration is planned to provide a standardized interface between AI agents and external diagnostic tools.
+
+### Planned MCP Tools
+
+- Retrieve failed pipelines.
+- Retrieve pipeline execution details.
+- Retrieve historical incidents.
+- Retrieve Snowflake query history.
+- Retrieve Airflow DAG and task logs.
+- Analyze dbt artifacts.
+- Analyze Spark execution metrics.
+- Search troubleshooting documentation.
+
+MCP tools will initially support read-only diagnostic operations.
+
+---
+
+## 📈 Development Roadmap
+
+### Phase 1 — Foundation
+
+- [x] Project structure
+- [x] Virtual environment
+- [x] Dependency installation
+- [x] Ollama integration
+- [x] FastAPI backend
+- [x] Streamlit frontend
+- [x] GitHub repository
+
+### Phase 2 — Metadata and Incident Management
+
+- [x] SQLite database
+- [x] Pipeline execution history
+- [x] Historical incident storage
+- [x] Failed pipeline retrieval
+- [x] Pipeline identification
+- [x] Context retrieval
+
+### Phase 3 — Intelligent Troubleshooting
+
+- [x] Prompt engineering
+- [x] Standalone context-aware chat service
+- [x] API timing logs
+- [x] LLM processing-time monitoring
+- [ ] LLM accuracy optimization
+- [ ] LLM latency optimization
+- [ ] Duplicate incident handling
+- [ ] Context-aware API integration
+- [ ] Hybrid intent routing
+- [ ] Response validation
+
+### Phase 4 — Data Platform Integration
+
+- [ ] Snowflake connector
+- [ ] Snowflake query diagnostics
+- [ ] dbt artifact analysis
+- [ ] dbt model diagnostics
+- [ ] Airflow DAG diagnostics
+- [ ] Airflow task log analysis
+- [ ] PySpark event log analysis
+- [ ] Spark performance diagnostics
+- [ ] Streaming pipeline diagnostics
+
+### Phase 5 — Agentic AI and RAG
+
+- [ ] Document ingestion
+- [ ] Embedding generation
+- [ ] Vector database
+- [ ] RAG knowledge base
+- [ ] MCP server
+- [ ] MCP diagnostic tools
+- [ ] LangGraph supervisor
+- [ ] Specialized diagnostic agents
+- [ ] Multi-agent coordination
+- [ ] Cross-platform root cause analysis
+- [ ] Human-in-the-loop approval
+
+### Phase 6 — Production Readiness
+
+- [ ] LangSmith / Langfuse tracing
+- [ ] LLM evaluation
+- [ ] Hallucination detection
+- [ ] Automated testing
+- [ ] Exception handling improvements
+- [ ] Authentication and authorization
+- [ ] Docker deployment
+- [ ] CI/CD integration
+- [ ] Technical documentation
+
+---
+
+## 🔐 Security and Reliability
+
+The following are planned security and reliability requirements:
+
+- Secure credential management.
+- Environment-based configuration.
+- Read-only diagnostic access.
+- Least-privilege permissions.
+- Sensitive log redaction.
+- Evidence-based recommendations.
+- AI response validation.
+- Human approval before production changes.
+- Request timeout and retry handling.
+- Error logging and monitoring.
+
+Never commit credentials, API keys, environment files or sensitive production data to GitHub.
+
+---
+
+## 💡 Expected Business Impact
+
+DataOps AI aims to provide:
+
+- Reduced manual investigation effort.
+- Faster root cause identification.
+- Improved operational efficiency.
+- Centralized pipeline troubleshooting.
+- Better utilization of historical incidents.
+- Reduced repetitive engineering tasks.
+- Improved pipeline reliability.
+- Evidence-based decision-making.
+- Faster onboarding for Data Engineers.
+
+Actual production time savings and business impact have not yet been measured.
+
+---
+
+## 🔮 Future Enhancements
+
+- Databricks integration.
+- BigQuery integration.
+- AWS Glue and EMR integration.
+- Kafka streaming diagnostics.
+- Data quality monitoring.
+- Automated incident reports.
+- Intelligent alert prioritization.
+- Proactive anomaly detection.
+- Pipeline dependency analysis.
+- Automated remediation with human approval.
+- Cloud deployment.
+- Enterprise DataOps dashboard.
+
+---
+
+## 👨‍💻 Author
 
 **Gautam Kumar**
 
-Data Engineer | AI Engineering | Agentic AI
+Senior Data Engineer | Agentic AI | Generative AI |
+Cloud Data Engineering
 
-GitHub: https://github.com/gautam2101/dataops
+Technical expertise:
 
+- Python
+- SQL
+- PySpark
+- Snowflake
+- dbt
+- Apache Airflow
+- GCP, AWS and Azure
+- Data Engineering
+- Agentic AI
+- RAG
+- MCP
+
+GitHub: https://github.com/gautam2101
+
+---
+
+## 📌 Project Status
+
+🚧 Active Development
+
+DataOps AI is currently a working local prototype with
+ongoing development toward an intelligent, multi-agent
+data engineering troubleshooting platform.
+
+---
+
+⭐ If you find this project useful, consider starring
+the repository.
