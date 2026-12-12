@@ -4,10 +4,14 @@ import time
 
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-from langchain_ollama import ChatOllama
 
+from app.database.queries import (
+    get_pipeline_by_name,
+    get_failed_pipelines
+)
 
-from app.database.queries import (get_pipeline_by_name, get_failed_pipelines)
+from app.services.chat_service import process_chat
+
 
 # 1. Configure logging
 logging.basicConfig(
@@ -22,24 +26,18 @@ logger = logging.getLogger(__name__)
 app = FastAPI(title="DataOps AI")
 
 
-# 3. Connect FastAPI to the local Ollama model
-llm = ChatOllama(
-    model="qwen3:4b",
-    temperature=0
-)
-
-
-# 4. Define request schema
+# 3. Define request schema
 class ChatRequest(BaseModel):
     question: str
 
 
-# 5. Health check endpoint
+# 4. Health check endpoint
 @app.get("/health")
 def health():
     return {"status": "healthy"}
 
-# 6. Get pipeline details from SQLite
+
+# 5. Get pipeline details from SQLite
 @app.get("/pipeline/{pipeline_name}")
 def get_pipeline_details(pipeline_name: str):
 
@@ -53,7 +51,8 @@ def get_pipeline_details(pipeline_name: str):
 
     return pipeline
 
-# 7. Get all failed pipelines
+
+# 6. Get all failed pipelines
 @app.get("/pipelines/failed")
 def get_all_failed_pipelines():
 
@@ -64,56 +63,68 @@ def get_all_failed_pipelines():
         "pipelines": pipelines
     }
 
-# 8. Chat endpoint
+
+# 7. Chat endpoint with hybrid routing
 @app.post("/chat")
 def chat(request: ChatRequest):
 
-    # Start total API execution timer
     api_start = time.perf_counter()
 
+    # Validate question
+    question = request.question.strip()
+
+    if not question:
+        raise HTTPException(
+            status_code=400,
+            detail="Question cannot be empty"
+        )
+
     try:
+
         logger.info("Received chat request")
 
-        # Start LLM execution timer
-        llm_start = time.perf_counter()
-
-        # Generate response using Ollama
-        response = llm.invoke(request.question)
-
-        # Calculate LLM processing time
-        llm_time = time.perf_counter() - llm_start
-
-        logger.info(
-            "LLM processing completed in %.2f seconds",
-            llm_time
-        )
+        # Process question using hybrid routing
+        result = process_chat(question)
 
         # Calculate total API processing time
         api_time = time.perf_counter() - api_start
 
+        result["api_processing_seconds"] = round(
+            api_time, 4
+        )
+
         logger.info(
-            "Total API processing time: %.2f seconds",
+            "Detected intent: %s",
+            result["intent"]
+        )
+
+        logger.info(
+            "Response source: %s",
+            result["response_source"]
+        )
+
+        logger.info(
+            "LLM processing time: %.4f seconds",
+            result["llm_processing_seconds"]
+        )
+
+        logger.info(
+            "Total API processing time: %.4f seconds",
             api_time
         )
 
-        return {
-            "question": request.question,
-            "answer": response.content,
-            "llm_processing_seconds": round(llm_time, 2),
-            "api_processing_seconds": round(api_time, 2)
-        }
+        return result
 
-    except Exception as exc:
+    except Exception:
 
-        # Calculate API execution time in case of failure
         api_time = time.perf_counter() - api_start
 
         logger.exception(
-            "Chat request failed after %.2f seconds",
+            "Chat request failed after %.4f seconds",
             api_time
         )
 
         raise HTTPException(
             status_code=500,
-            detail=f"LLM request failed: {exc}"
+            detail="Unable to process chat request"
         )

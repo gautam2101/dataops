@@ -1,65 +1,263 @@
 
+import time
 import requests
 import streamlit as st
 
-# FastAPI backend URL
-API_URL = "http://127.0.0.1:8000/chat"
 
-# Page configuration
+# 1. Application configuration
 st.set_page_config(
     page_title="DataOps AI",
     page_icon="🤖",
-    layout="centered"
+    layout="wide"
 )
 
-# Application title
-st.title("🤖 DataOps AI")
-st.caption("Intelligent Data Pipeline Troubleshooting Assistant")
+API_URL = "http://127.0.0.1:8000"
 
-# Store conversation history
+
+# 2. Application title
+st.title("🤖 DataOps AI")
+
+st.caption(
+    "Intelligent Data Pipeline Troubleshooting Assistant"
+)
+
+
+# 3. Initialize conversation history
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
-# Display previous messages
+
+# 4. Format execution time
+def format_time(seconds):
+
+    if seconds is None:
+        return "N/A"
+
+    if seconds < 1:
+        return f"{seconds * 1000:.2f} ms"
+
+    return f"{seconds:.2f} s"
+
+
+# 5. Check FastAPI connectivity
+def check_api():
+
+    try:
+        response = requests.get(
+            f"{API_URL}/health",
+            timeout=5
+        )
+
+        return response.status_code == 200
+
+    except requests.RequestException:
+        return False
+
+
+# 6. Display response metadata
+def display_metadata(data):
+
+    with st.expander("Response details"):
+
+        col1, col2, col3 = st.columns(3)
+
+        col1.metric(
+            "API processing",
+            format_time(
+                data.get("api_processing_seconds")
+            )
+        )
+
+        col2.metric(
+            "LLM processing",
+            format_time(
+                data.get("llm_processing_seconds")
+            )
+        )
+
+        col3.metric(
+            "Client response time",
+            format_time(
+                data.get("client_processing_seconds")
+            )
+        )
+
+        st.write(
+            "Response source:",
+            data.get("response_source", "Unknown")
+        )
+
+        st.write(
+            "Detected platform:",
+            data.get("platform") or "Not applicable"
+        )
+
+        st.write(
+            "Detected intent:",
+            data.get("intent", "Unknown")
+        )
+
+        st.write(
+            "Pipeline:",
+            data.get("pipeline_name") or "Not applicable"
+        )
+
+        st.write(
+            "Context available:",
+            data.get("context_available", False)
+        )
+
+
+# 7. Sidebar
+with st.sidebar:
+
+    st.header("System Status")
+
+    api_connected = check_api()
+
+    if api_connected:
+        st.success("FastAPI connected")
+    else:
+        st.error("FastAPI disconnected")
+
+    st.divider()
+
+    st.subheader("Available capabilities")
+
+    # Pipeline monitoring
+    with st.expander("🗄️ Pipeline Monitoring", expanded=True):
+
+        st.write("✅ Pipeline status")
+        st.write("✅ Failed pipeline runs")
+        st.write("✅ Recorded root cause")
+        st.write("✅ Recorded recommendations")
+
+    # Snowflake monitoring
+    with st.expander("❄️ Snowflake Monitoring", expanded=True):
+
+        st.write("✅ Query history")
+        st.write("✅ Failed queries")
+        st.write("✅ Slow queries")
+        st.write("✅ Longest-running queries")
+        st.write("✅ Query diagnostics")
+
+    # AI capabilities
+    with st.expander("🤖 AI Capabilities", expanded=False):
+
+        st.write("✅ LLM-based analysis")
+        st.write("✅ Platform identification")
+        st.write("✅ Hybrid intent routing")
+        st.write("✅ Rule-based diagnostics")
+
+    st.divider()
+
+    # Upcoming integrations
+    with st.expander("🚀 Upcoming Integrations", expanded=False):
+
+        st.write("⏳ dbt")
+        st.write("⏳ Apache Airflow")
+        st.write("⏳ PySpark")
+        st.write("⏳ Advanced root cause analysis")
+        st.write("⏳ RAG and Vector Database")
+        st.write("⏳ MCP")
+        st.write("⏳ LangGraph Multi-Agent System")
+
+    st.divider()
+
+    if st.button("Clear conversation", use_container_width=True):
+
+        st.session_state.messages = []
+        st.rerun()
+
+
+
+# 8. Display previous conversation
 for message in st.session_state.messages:
+
     with st.chat_message(message["role"]):
-        st.write(message["content"])
 
-# User input
-question = st.chat_input("Ask about a pipeline failure...")
+        st.markdown(message["content"])
 
-if question:
+        if "metadata" in message:
+            display_metadata(message["metadata"])
 
-    # Display user question
+
+# 9. Accept user input
+question = st.chat_input(
+    "Ask about your data pipelines...",
+    disabled=not api_connected
+)
+
+
+if question and question.strip():
+
+    question = question.strip()
+
     st.session_state.messages.append({
         "role": "user",
         "content": question
     })
 
     with st.chat_message("user"):
-        st.write(question)
+        st.markdown(question)
 
-    # Send question to FastAPI
+
+    # 10. Generate assistant response
     with st.chat_message("assistant"):
-        with st.spinner("Investigating your pipeline issue..."):
+
+        with st.spinner("Analyzing your question..."):
+
+            start_time = time.perf_counter()
 
             try:
+
                 response = requests.post(
-                    API_URL,
+                    f"{API_URL}/chat",
                     json={"question": question},
-                    timeout=180
+                    timeout=(5, 300)
                 )
 
                 response.raise_for_status()
 
-                answer = response.json()["answer"]
+                data = response.json()
 
-                st.write(answer)
+                data["client_processing_seconds"] = round(
+                    time.perf_counter() - start_time,
+                    4
+                )
+
+                answer = data["answer"]
+
+                st.markdown(answer)
+
+                display_metadata(data)
 
                 st.session_state.messages.append({
                     "role": "assistant",
-                    "content": answer
+                    "content": answer,
+                    "metadata": data
                 })
 
-            except requests.RequestException as exc:
-                st.error(f"Backend connection failed: {exc}")
+            except requests.exceptions.Timeout:
+
+                st.error(
+                    "Request timed out. Please try again."
+                )
+
+            except requests.exceptions.ConnectionError:
+
+                st.error(
+                    "Unable to connect to FastAPI."
+                )
+
+            except requests.exceptions.RequestException:
+
+                st.error(
+                    "API request failed. Check server logs."
+                )
+
+            except (ValueError, KeyError):
+
+                st.error(
+                    "Unexpected response from the API."
+                )

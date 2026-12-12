@@ -1,0 +1,26 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Credentials and secrets
+.env
+.env.*
+!.env.example
+*.p8
+*.pem
+*.key
+secrets/
+.streamlit/secrets.toml
+
+# Local database
+data/*.db
+
+# Logs
+*.log
+
+# Future dbt artifacts
+target/
+dbt_packages/
+profiles.yml
