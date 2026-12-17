@@ -1,0 +1,11 @@
+version: 2
+
+sources:
+  - name: bronze
+    database: DATAOPS_DB
+    schema: BRONZE
+
+    tables:
+      - name: raw_customers
+      - name: raw_orders
+      - name: raw_payments

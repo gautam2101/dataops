@@ -125,7 +125,10 @@ with st.sidebar:
     st.subheader("Available capabilities")
 
     # Pipeline monitoring
-    with st.expander("🗄️ Pipeline Monitoring", expanded=True):
+    with st.expander(
+        "🗄️ Pipeline Monitoring",
+        expanded=True
+    ):
 
         st.write("✅ Pipeline status")
         st.write("✅ Failed pipeline runs")
@@ -133,7 +136,10 @@ with st.sidebar:
         st.write("✅ Recorded recommendations")
 
     # Snowflake monitoring
-    with st.expander("❄️ Snowflake Monitoring", expanded=True):
+    with st.expander(
+        "❄️ Snowflake Monitoring",
+        expanded=True
+    ):
 
         st.write("✅ Query history")
         st.write("✅ Failed queries")
@@ -141,8 +147,35 @@ with st.sidebar:
         st.write("✅ Longest-running queries")
         st.write("✅ Query diagnostics")
 
+    # dbt monitoring
+    with st.expander(
+        "🟠 dbt Monitoring",
+        expanded=True
+    ):
+
+        st.write("• Latest execution summary")
+        st.write("• Model execution details")
+        st.write("• Failed models")
+        st.write("• Failed data quality tests")
+        st.write("• Execution warnings")
+        st.write("• Slow model detection")
+        st.write("• Model lineage")
+        st.write("• Downstream impact analysis")
+        st.write("• Troubleshooting recommendations")
+
+        st.caption(
+            "Source: Local dbt execution artifacts"
+        )
+
+        st.caption(
+            "Integration testing pending"
+        )
+
     # AI capabilities
-    with st.expander("🤖 AI Capabilities", expanded=False):
+    with st.expander(
+        "🤖 AI Capabilities",
+        expanded=False
+    ):
 
         st.write("✅ LLM-based analysis")
         st.write("✅ Platform identification")
@@ -152,23 +185,34 @@ with st.sidebar:
     st.divider()
 
     # Upcoming integrations
-    with st.expander("🚀 Upcoming Integrations", expanded=False):
+    with st.expander(
+        "🚀 Upcoming Integrations",
+        expanded=False
+    ):
 
-        st.write("⏳ dbt")
         st.write("⏳ Apache Airflow")
         st.write("⏳ PySpark")
         st.write("⏳ Advanced root cause analysis")
+        st.write("⏳ Historical performance analysis")
+        st.write("⏳ Cross-platform investigation")
+        st.write("⏳ Centralized log monitoring")
         st.write("⏳ RAG and Vector Database")
         st.write("⏳ MCP")
         st.write("⏳ LangGraph Multi-Agent System")
+        st.write("⏳ Authentication and authorization")
+        st.write("⏳ Security guardrails")
+        st.write("⏳ Load balancing")
+        st.write("⏳ CI/CD automation")
 
     st.divider()
 
-    if st.button("Clear conversation", use_container_width=True):
+    if st.button(
+        "Clear conversation",
+        use_container_width=True
+    ):
 
         st.session_state.messages = []
         st.rerun()
-
 
 
 # 8. Display previous conversation
@@ -200,7 +244,6 @@ if question and question.strip():
 
     with st.chat_message("user"):
         st.markdown(question)
-
 
     # 10. Generate assistant response
     with st.chat_message("assistant"):

@@ -59,15 +59,18 @@ def identify_snowflake_intent(question: str):
     ):
         return "snowflake_slow_queries"
 
-    # 6. Query history
+   
+       # 6. Query history
     if re.search(
-        r"\b(query history|recent queries|executed queries)\b",
+        r"\b(recent|history|latest|executed|last)\b",
+        question
+    ) and re.search(
+        r"\bquer(?:y|ies)\b",
         question
     ):
         return "snowflake_query_history"
 
     return None
-
 
 def extract_threshold(question: str):
 

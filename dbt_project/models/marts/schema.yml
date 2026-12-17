@@ -1,0 +1,24 @@
+version: 2
+
+models:
+  - name: customer_revenue
+    description: Customer-level completed order revenue.
+
+    columns:
+      - name: customer_id
+        data_tests:
+          - unique
+          - not_null
+
+      - name: total_revenue
+        data_tests:
+          - not_null
+
+  - name: payment_analytics
+    description: Payment performance by payment method.
+
+    columns:
+      - name: payment_method
+        data_tests:
+          - unique
+          - not_null

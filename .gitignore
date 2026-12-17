@@ -1,8 +1,13 @@
-# Python environment
+# Python virtual environments
 .venv/
+.venv_dbt/
 venv/
+
+# Python cache
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
 
 # Credentials and secrets
 .env
@@ -19,8 +24,10 @@ data/*.db
 
 # Logs
 *.log
+logs/
 
-# Future dbt artifacts
+# dbt generated artifacts
 target/
 dbt_packages/
+.user.yml
 profiles.yml

@@ -18,8 +18,14 @@ from app.services.platform_service import identify_platform
 from app.services.snowflake_intent_service import extract_query_id
 from app.services.snowflake_service import process_snowflake_question
 
+from app.services.dbt_service import process_dbt_question
 
 logger = logging.getLogger(__name__)
+
+
+# ==================================================
+# LLM configuration
+# ==================================================
 
 llm = ChatOllama(
     model="llama3:latest",
@@ -34,6 +40,7 @@ def process_chat(question: str):
 
     start_time = time.perf_counter()
 
+    # Identify platform
     platform = identify_platform(question)
 
     # Snowflake query ID identification
@@ -42,27 +49,137 @@ def process_chat(question: str):
 
     logger.info("Platform: %s", platform)
 
-    # 1. Snowflake monitoring
-    if platform == "snowflake":
+    # ==============================================
+    # 1. dbt monitoring
+    # ==============================================
+
+    if platform == "dbt":
 
         try:
-            result = process_snowflake_question(question)
 
-            if result is not None:
+            result = process_dbt_question(question)
+
+            # Routing guardrail
+            if result is None:
+
+                logger.warning("Unsupported dbt intent")
 
                 return {
                     "question": question,
                     "platform": platform,
-                    "intent": result["intent"],
+                    "intent": "dbt_unsupported_request",
                     "pipeline_name": None,
-                    "context_available": result["context_available"],
-                    "response_source": "snowflake_tools",
-                    "answer": result["answer"],
+                    "context_available": False,
+                    "response_source": "routing_guardrail",
+                    "answer": (
+                        "I could not identify a supported "
+                        "dbt monitoring operation.\n\n"
+                        "Please try one of these questions:\n\n"
+                        "- Show latest dbt execution summary\n"
+                        "- Show failed dbt models\n"
+                        "- Show failed dbt tests\n"
+                        "- Show dbt warnings\n"
+                        "- Show slow dbt models\n"
+                        "- Show lineage of dbt model stg_orders\n"
+                        "- Show dbt execution details"
+                    ),
                     "llm_processing_seconds": 0.0,
                     "total_processing_seconds": round(
                         time.perf_counter() - start_time, 4
                     )
                 }
+
+            # Return dbt tool response
+            return {
+                "question": question,
+                "platform": platform,
+                "intent": result["intent"],
+                "pipeline_name": None,
+                "context_available": result["context_available"],
+                "response_source": "dbt_tools",
+                "answer": result["answer"],
+                "llm_processing_seconds": 0.0,
+                "total_processing_seconds": round(
+                    time.perf_counter() - start_time, 4
+                )
+            }
+
+        except Exception:
+
+            logger.exception("dbt monitoring failed")
+
+            return {
+                "question": question,
+                "platform": platform,
+                "intent": "dbt_monitoring_error",
+                "pipeline_name": None,
+                "context_available": False,
+                "response_source": "dbt_error",
+                "answer": (
+                    "Unable to retrieve dbt execution data. "
+                    "Check artifact availability, file "
+                    "permissions and application logs."
+                ),
+                "llm_processing_seconds": 0.0,
+                "total_processing_seconds": round(
+                    time.perf_counter() - start_time, 4
+                )
+            }
+
+    # ==============================================
+    # 2. Snowflake monitoring
+    # ==============================================
+
+    if platform == "snowflake":
+
+        try:
+
+            result = process_snowflake_question(question)
+
+            # Routing guardrail
+            if result is None:
+
+                logger.warning(
+                    "Unsupported Snowflake intent"
+                )
+
+                return {
+                    "question": question,
+                    "platform": platform,
+                    "intent": "snowflake_unsupported_request",
+                    "pipeline_name": None,
+                    "context_available": False,
+                    "response_source": "routing_guardrail",
+                    "answer": (
+                        "I could not identify a supported "
+                        "Snowflake monitoring operation.\n\n"
+                        "Please try one of these questions:\n\n"
+                        "- Show recent Snowflake queries\n"
+                        "- Show failed Snowflake queries\n"
+                        "- Show slow Snowflake queries\n"
+                        "- Show longest Snowflake queries\n"
+                        "- Analyze a specific Snowflake query ID"
+                    ),
+                    "llm_processing_seconds": 0.0,
+                    "total_processing_seconds": round(
+                        time.perf_counter() - start_time, 4
+                    )
+                }
+
+            # Return Snowflake tool response
+            return {
+                "question": question,
+                "platform": platform,
+                "intent": result["intent"],
+                "pipeline_name": None,
+                "context_available": result["context_available"],
+                "response_source": "snowflake_tools",
+                "answer": result["answer"],
+                "llm_processing_seconds": 0.0,
+                "total_processing_seconds": round(
+                    time.perf_counter() - start_time, 4
+                )
+            }
 
         except Exception:
 
@@ -86,7 +203,10 @@ def process_chat(question: str):
                 )
             }
 
-    # 2. Existing pipeline identification
+    # ==============================================
+    # 3. Existing pipeline identification
+    # ==============================================
+
     intent = identify_intent(question)
     pipeline_name = identify_pipeline(question)
 
@@ -102,13 +222,19 @@ def process_chat(question: str):
     response_source = None
     llm_time = 0.0
 
-    # 3. Recorded solution
+    # ==============================================
+    # 4. Recorded solution
+    # ==============================================
+
     if intent == "recorded_solution":
 
         answer = generate_recommendation(context)
         response_source = "recommendation_service"
 
-    # 4. Direct response
+    # ==============================================
+    # 5. Direct response
+    # ==============================================
+
     else:
 
         answer = generate_direct_response(
@@ -119,7 +245,10 @@ def process_chat(question: str):
         if answer is not None:
             response_source = "direct_response"
 
-    # 5. LLM fallback
+    # ==============================================
+    # 6. LLM fallback
+    # ==============================================
+
     if answer is None:
 
         messages = build_prompt(question, context)
@@ -133,10 +262,18 @@ def process_chat(question: str):
         answer = response.content
         response_source = "llm"
 
+    # ==============================================
+    # 7. Processing time
+    # ==============================================
+
     total_time = time.perf_counter() - start_time
 
     logger.info("Response source: %s", response_source)
     logger.info("Processing time: %.4f", total_time)
+
+    # ==============================================
+    # 8. Final response
+    # ==============================================
 
     return {
         "question": question,
