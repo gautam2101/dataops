@@ -4,7 +4,10 @@ import requests
 import streamlit as st
 
 
+# ==================================================
 # 1. Application configuration
+# ==================================================
+
 st.set_page_config(
     page_title="DataOps AI",
     page_icon="🤖",
@@ -14,7 +17,10 @@ st.set_page_config(
 API_URL = "http://127.0.0.1:8000"
 
 
+# ==================================================
 # 2. Application title
+# ==================================================
+
 st.title("🤖 DataOps AI")
 
 st.caption(
@@ -22,12 +28,18 @@ st.caption(
 )
 
 
+# ==================================================
 # 3. Initialize conversation history
+# ==================================================
+
 if "messages" not in st.session_state:
     st.session_state.messages = []
 
 
+# ==================================================
 # 4. Format execution time
+# ==================================================
+
 def format_time(seconds):
 
     if seconds is None:
@@ -39,10 +51,14 @@ def format_time(seconds):
     return f"{seconds:.2f} s"
 
 
+# ==================================================
 # 5. Check FastAPI connectivity
+# ==================================================
+
 def check_api():
 
     try:
+
         response = requests.get(
             f"{API_URL}/health",
             timeout=5
@@ -54,10 +70,16 @@ def check_api():
         return False
 
 
+# ==================================================
 # 6. Display response metadata
+# ==================================================
+
 def display_metadata(data):
 
-    with st.expander("Response details"):
+    with st.expander(
+        "Response details",
+        expanded=False
+    ):
 
         col1, col2, col3 = st.columns(3)
 
@@ -108,7 +130,10 @@ def display_metadata(data):
         )
 
 
+# ==================================================
 # 7. Sidebar
+# ==================================================
+
 with st.sidebar:
 
     st.header("System Status")
@@ -124,33 +149,50 @@ with st.sidebar:
 
     st.subheader("Available capabilities")
 
+    # ----------------------------------------------
     # Pipeline monitoring
+    # ----------------------------------------------
+
     with st.expander(
         "🗄️ Pipeline Monitoring",
-        expanded=True
+        expanded=False
     ):
 
-        st.write("✅ Pipeline status")
-        st.write("✅ Failed pipeline runs")
-        st.write("✅ Recorded root cause")
-        st.write("✅ Recorded recommendations")
+        st.write("• Pipeline status")
+        st.write("• Failed pipeline runs")
+        st.write("• Recorded root cause")
+        st.write("• Recorded recommendations")
 
+        st.caption(
+            "Source: Local incident database"
+        )
+
+    # ----------------------------------------------
     # Snowflake monitoring
+    # ----------------------------------------------
+
     with st.expander(
         "❄️ Snowflake Monitoring",
-        expanded=True
+        expanded=False
     ):
 
-        st.write("✅ Query history")
-        st.write("✅ Failed queries")
-        st.write("✅ Slow queries")
-        st.write("✅ Longest-running queries")
-        st.write("✅ Query diagnostics")
+        st.write("• Query history")
+        st.write("• Failed queries")
+        st.write("• Slow queries")
+        st.write("• Longest-running queries")
+        st.write("• Query diagnostics")
 
+        st.caption(
+            "Source: Snowflake query history"
+        )
+
+    # ----------------------------------------------
     # dbt monitoring
+    # ----------------------------------------------
+
     with st.expander(
         "🟠 dbt Monitoring",
-        expanded=True
+        expanded=False
     ):
 
         st.write("• Latest execution summary")
@@ -171,26 +213,60 @@ with st.sidebar:
             "Integration testing pending"
         )
 
+    # ----------------------------------------------
+    # Airflow monitoring
+    # ----------------------------------------------
+
+    with st.expander(
+        "🌬️ Airflow Monitoring",
+        expanded=False
+    ):
+
+        st.write("• Airflow health monitoring")
+        st.write("• DAG status monitoring")
+        st.write("• DAG execution history")
+        st.write("• Failed DAG detection")
+        st.write("• Task-level monitoring")
+        st.write("• Task retry analysis")
+        st.write("• Slow DAG detection")
+        st.write("• Failed task log analysis")
+        st.write("• Rule-based root cause analysis")
+        st.write("• Troubleshooting recommendations")
+
+        st.caption(
+            "Source: Airflow REST API"
+        )
+
+        st.caption(
+            "Integration testing pending"
+        )
+
+    # ----------------------------------------------
     # AI capabilities
+    # ----------------------------------------------
+
     with st.expander(
         "🤖 AI Capabilities",
         expanded=False
     ):
 
-        st.write("✅ LLM-based analysis")
-        st.write("✅ Platform identification")
-        st.write("✅ Hybrid intent routing")
-        st.write("✅ Rule-based diagnostics")
+        st.write("• LLM-based analysis")
+        st.write("• Platform identification")
+        st.write("• Hybrid intent routing")
+        st.write("• Rule-based diagnostics")
+        st.write("• Context-based recommendations")
 
     st.divider()
 
+    # ----------------------------------------------
     # Upcoming integrations
+    # ----------------------------------------------
+
     with st.expander(
         "🚀 Upcoming Integrations",
         expanded=False
     ):
 
-        st.write("⏳ Apache Airflow")
         st.write("⏳ PySpark")
         st.write("⏳ Advanced root cause analysis")
         st.write("⏳ Historical performance analysis")
@@ -200,11 +276,15 @@ with st.sidebar:
         st.write("⏳ MCP")
         st.write("⏳ LangGraph Multi-Agent System")
         st.write("⏳ Authentication and authorization")
-        st.write("⏳ Security guardrails")
+        st.write("⏳ Advanced security guardrails")
         st.write("⏳ Load balancing")
         st.write("⏳ CI/CD automation")
 
     st.divider()
+
+    # ----------------------------------------------
+    # Clear conversation
+    # ----------------------------------------------
 
     if st.button(
         "Clear conversation",
@@ -215,7 +295,10 @@ with st.sidebar:
         st.rerun()
 
 
+# ==================================================
 # 8. Display previous conversation
+# ==================================================
+
 for message in st.session_state.messages:
 
     with st.chat_message(message["role"]):
@@ -226,7 +309,10 @@ for message in st.session_state.messages:
             display_metadata(message["metadata"])
 
 
+# ==================================================
 # 9. Accept user input
+# ==================================================
+
 question = st.chat_input(
     "Ask about your data pipelines...",
     disabled=not api_connected
@@ -245,7 +331,10 @@ if question and question.strip():
     with st.chat_message("user"):
         st.markdown(question)
 
+    # ==============================================
     # 10. Generate assistant response
+    # ==============================================
+
     with st.chat_message("assistant"):
 
         with st.spinner("Analyzing your question..."):
@@ -281,11 +370,19 @@ if question and question.strip():
                     "metadata": data
                 })
 
+            # --------------------------------------
+            # Timeout handling
+            # --------------------------------------
+
             except requests.exceptions.Timeout:
 
                 st.error(
                     "Request timed out. Please try again."
                 )
+
+            # --------------------------------------
+            # Connection error handling
+            # --------------------------------------
 
             except requests.exceptions.ConnectionError:
 
@@ -293,13 +390,21 @@ if question and question.strip():
                     "Unable to connect to FastAPI."
                 )
 
+            # --------------------------------------
+            # API error handling
+            # --------------------------------------
+
             except requests.exceptions.RequestException:
 
                 st.error(
                     "API request failed. Check server logs."
                 )
 
-            except (ValueError, KeyError):
+            # --------------------------------------
+            # Invalid response handling
+            # --------------------------------------
+
+            except (ValueError, KeyError, TypeError):
 
                 st.error(
                     "Unexpected response from the API."

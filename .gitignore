@@ -31,3 +31,17 @@ target/
 dbt_packages/
 .user.yml
 profiles.yml
+
+
+# Apache Airflow - Secrets
+airflow/.env
+airflow/.env.*
+!airflow/.env.example
+
+# Apache Airflow - Generated files
+airflow/logs/
+airflow/config/airflow.cfg
+airflow/config/webserver_config.py
+airflow/airflow.db
+airflow/*.pid
+airflow/__pycache__/

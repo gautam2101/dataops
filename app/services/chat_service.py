@@ -19,6 +19,8 @@ from app.services.snowflake_intent_service import extract_query_id
 from app.services.snowflake_service import process_snowflake_question
 
 from app.services.dbt_service import process_dbt_question
+from app.services.airflow_service import process_airflow_question
+
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +50,89 @@ def process_chat(question: str):
         platform = "snowflake"
 
     logger.info("Platform: %s", platform)
+
+
+    # ==========================================
+    # AIRFLOW PLATFORM INTEGRATION
+    # ==========================================
+
+    if platform == "airflow":
+
+        try:
+
+            result = process_airflow_question(question)
+
+            # Unsupported request guardrail
+            if result is None:
+
+                logger.warning("Unsupported Airflow intent")
+
+                return {
+                    "question": question,
+                    "platform": platform,
+                    "intent": "airflow_unsupported_request",
+                    "pipeline_name": None,
+                    "context_available": False,
+                    "response_source": "routing_guardrail",
+                    "answer": (
+                        "I could not identify a supported "
+                        "Airflow monitoring operation.\n\n"
+                        "Please try:\n\n"
+                        "- Is Airflow healthy?\n"
+                        "- Show all Airflow DAGs\n"
+                        "- Show failed Airflow pipelines\n"
+                        "- Show recent Airflow DAG runs\n"
+                        "- Show slow Airflow pipelines\n"
+                        "- Why did customer_etl fail in Airflow?\n"
+                        "- Show Airflow task logs for customer_etl"
+                    ),
+                    "llm_processing_seconds": 0.0,
+                    "total_processing_seconds": round(
+                        time.perf_counter() - start_time, 4
+                    )
+                }
+
+            # Successful Airflow response
+            return {
+                "question": question,
+                "platform": platform,
+                "intent": result["intent"],
+                "pipeline_name": None,
+                "context_available": result["context_available"],
+                "response_source": "airflow_tools",
+                "answer": result["answer"],
+                "llm_processing_seconds": 0.0,
+                "total_processing_seconds": round(
+                    time.perf_counter() - start_time, 4
+                )
+            }
+
+        except Exception:
+
+            logger.exception("Airflow monitoring failed")
+
+            return {
+                "question": question,
+                "platform": platform,
+                "intent": "airflow_monitoring_error",
+                "pipeline_name": None,
+                "context_available": False,
+                "response_source": "airflow_error",
+                "answer": (
+                    "Unable to retrieve Airflow information.\n\n"
+                    "Please verify:\n\n"
+                    "- Airflow containers are running\n"
+                    "- Airflow webserver is accessible\n"
+                    "- Monitoring credentials are configured\n"
+                    "- Monitoring user has required permissions\n"
+                    "- Backend application logs"
+                ),
+                "llm_processing_seconds": 0.0,
+                "total_processing_seconds": round(
+                    time.perf_counter() - start_time, 4
+                )
+            }
+
 
     # ==============================================
     # 1. dbt monitoring
