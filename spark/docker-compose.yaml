@@ -1,0 +1,41 @@
+services:
+  spark-history-server:
+    image: apache/spark:4.0.1
+    container_name: dataops-spark-history
+    user: "0:0"
+
+    ports:
+      - "127.0.0.1:18080:18080"
+
+    environment:
+      SPARK_NO_DAEMONIZE: "true"
+
+    volumes:
+      - ./event_logs:/opt/spark/event_logs
+      - ./conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+
+    command:
+      - /opt/spark/sbin/start-history-server.sh
+
+    restart: unless-stopped
+
+    mem_limit: 1g
+
+  spark-job-runner:
+    image: apache/spark:4.0.1
+    container_name: dataops-spark-runner
+    user: "0:0"
+
+    volumes:
+      - ./event_logs:/opt/spark/event_logs
+      - ./jobs:/opt/spark/jobs:ro
+      - ./conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+
+    entrypoint:
+      - /bin/bash
+      - -c
+
+    command:
+      - sleep infinity
+
+    mem_limit: 2g

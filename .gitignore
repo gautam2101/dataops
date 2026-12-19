@@ -45,3 +45,9 @@ airflow/config/webserver_config.py
 airflow/airflow.db
 airflow/*.pid
 airflow/__pycache__/
+
+# Spark generated execution logs
+spark/event_logs/
+spark/warehouse/
+spark/spark-warehouse/
+spark/metastore_db/

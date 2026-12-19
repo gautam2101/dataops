@@ -1,5 +1,6 @@
-
+import os
 import time
+
 import requests
 import streamlit as st
 
@@ -14,11 +15,14 @@ st.set_page_config(
     layout="wide"
 )
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = os.getenv(
+    "DATAOPS_API_URL",
+    "http://127.0.0.1:8000"
+).rstrip("/")
 
 
 # ==================================================
-# 2. Application title
+# 2. Application header
 # ==================================================
 
 st.title("🤖 DataOps AI")
@@ -27,17 +31,23 @@ st.caption(
     "Intelligent Data Pipeline Troubleshooting Assistant"
 )
 
+st.markdown(
+    "Monitor, investigate and troubleshoot data pipelines "
+    "across multiple data engineering platforms."
+)
+
 
 # ==================================================
-# 3. Initialize conversation history
+# 3. Session state
 # ==================================================
 
 if "messages" not in st.session_state:
+
     st.session_state.messages = []
 
 
 # ==================================================
-# 4. Format execution time
+# 4. Processing time formatter
 # ==================================================
 
 def format_time(seconds):
@@ -45,14 +55,31 @@ def format_time(seconds):
     if seconds is None:
         return "N/A"
 
-    if seconds < 1:
-        return f"{seconds * 1000:.2f} ms"
+    try:
 
-    return f"{seconds:.2f} s"
+        seconds = float(seconds)
+
+        if seconds < 1:
+            return f"{seconds * 1000:.2f} ms"
+
+        if seconds < 60:
+            return f"{seconds:.2f} sec"
+
+        minutes = int(seconds // 60)
+        remaining_seconds = seconds % 60
+
+        return (
+            f"{minutes} min "
+            f"{remaining_seconds:.2f} sec"
+        )
+
+    except (TypeError, ValueError):
+
+        return "N/A"
 
 
 # ==================================================
-# 5. Check FastAPI connectivity
+# 5. Backend health check
 # ==================================================
 
 def check_api():
@@ -64,239 +91,342 @@ def check_api():
             timeout=5
         )
 
-        return response.status_code == 200
+        response.raise_for_status()
 
-    except requests.RequestException:
+        data = response.json()
+
+        return data.get("status") == "healthy"
+
+    except (requests.RequestException, ValueError):
+
         return False
 
 
 # ==================================================
-# 6. Display response metadata
+# 6. Response metadata
 # ==================================================
 
 def display_metadata(data):
 
-    with st.expander(
-        "Response details",
-        expanded=False
-    ):
+    if not data:
+        return
+
+    with st.expander("📊 Response Details"):
 
         col1, col2, col3 = st.columns(3)
 
-        col1.metric(
-            "API processing",
-            format_time(
-                data.get("api_processing_seconds")
+        api_time = data.get(
+            "api_processing_seconds",
+            data.get("total_processing_seconds")
+        )
+
+        with col1:
+
+            st.metric(
+                "API Processing",
+                format_time(api_time)
             )
-        )
 
-        col2.metric(
-            "LLM processing",
-            format_time(
-                data.get("llm_processing_seconds")
+        with col2:
+
+            st.metric(
+                "LLM Processing",
+                format_time(
+                    data.get("llm_processing_seconds")
+                )
             )
-        )
 
-        col3.metric(
-            "Client response time",
-            format_time(
-                data.get("client_processing_seconds")
+        with col3:
+
+            st.metric(
+                "Client Response",
+                format_time(
+                    data.get("client_processing_seconds")
+                )
             )
-        )
 
-        st.write(
-            "Response source:",
-            data.get("response_source", "Unknown")
-        )
+        st.divider()
 
-        st.write(
-            "Detected platform:",
-            data.get("platform") or "Not applicable"
-        )
+        col1, col2 = st.columns(2)
 
-        st.write(
-            "Detected intent:",
-            data.get("intent", "Unknown")
-        )
+        with col1:
 
-        st.write(
-            "Pipeline:",
-            data.get("pipeline_name") or "Not applicable"
-        )
+            st.markdown(
+                f"**Platform:** "
+                f"{data.get('platform') or 'General'}"
+            )
 
-        st.write(
-            "Context available:",
-            data.get("context_available", False)
-        )
+            st.markdown(
+                f"**Intent:** "
+                f"{data.get('intent') or 'N/A'}"
+            )
+
+            st.markdown(
+                f"**Pipeline:** "
+                f"{data.get('pipeline_name') or 'N/A'}"
+            )
+
+        with col2:
+
+            st.markdown(
+                f"**Response Source:** "
+                f"{data.get('response_source') or 'N/A'}"
+            )
+
+            if data.get("context_available"):
+
+                st.success("Context Available")
+
+            else:
+
+                st.info("Context Not Available")
 
 
 # ==================================================
-# 7. Sidebar
+# 7. Backend availability
+# ==================================================
+
+api_connected = check_api()
+
+
+# ==================================================
+# 8. Sidebar
 # ==================================================
 
 with st.sidebar:
 
-    st.header("System Status")
+    st.header("DataOps AI")
 
-    api_connected = check_api()
+    st.subheader("System Status")
 
     if api_connected:
-        st.success("FastAPI connected")
+
+        st.success("Backend API Connected")
+
     else:
-        st.error("FastAPI disconnected")
+
+        st.error("Backend API Disconnected")
+
+    st.caption(
+        "API connectivity does not confirm the health "
+        "of individual data platforms."
+    )
+
+    if st.button(
+        "Refresh System Status",
+        use_container_width=True
+    ):
+
+        st.rerun()
 
     st.divider()
 
-    st.subheader("Available capabilities")
+    st.subheader("Monitoring Capabilities")
 
     # ----------------------------------------------
-    # Pipeline monitoring
+    # SQLite pipeline monitoring
     # ----------------------------------------------
 
-    with st.expander(
-        "🗄️ Pipeline Monitoring",
-        expanded=False
-    ):
+    with st.expander("📦 Pipeline Monitoring"):
 
-        st.write("• Pipeline status")
-        st.write("• Failed pipeline runs")
-        st.write("• Recorded root cause")
-        st.write("• Recorded recommendations")
+        st.markdown(
+            """
+            - Pipeline execution status
+            - Failed pipeline monitoring
+            - Execution history
+            - Historical incidents
+            - Recorded root cause
+            - Recorded solutions
+            - Troubleshooting recommendations
+            """
+        )
 
         st.caption(
-            "Source: Local incident database"
+            "Source: SQLite operational database"
         )
 
     # ----------------------------------------------
     # Snowflake monitoring
     # ----------------------------------------------
 
-    with st.expander(
-        "❄️ Snowflake Monitoring",
-        expanded=False
-    ):
+    with st.expander("❄️ Snowflake Monitoring"):
 
-        st.write("• Query history")
-        st.write("• Failed queries")
-        st.write("• Slow queries")
-        st.write("• Longest-running queries")
-        st.write("• Query diagnostics")
+        st.markdown(
+            """
+            - Query execution history
+            - Failed query monitoring
+            - Slow query analysis
+            - Long-running queries
+            - Query performance metrics
+            - Query ID investigation
+            - Troubleshooting recommendations
+            """
+        )
 
         st.caption(
-            "Source: Snowflake query history"
+            "Source: Snowflake ACCOUNT_USAGE"
         )
 
     # ----------------------------------------------
     # dbt monitoring
     # ----------------------------------------------
 
-    with st.expander(
-        "🟠 dbt Monitoring",
-        expanded=False
-    ):
+    with st.expander("🔄 dbt Monitoring"):
 
-        st.write("• Latest execution summary")
-        st.write("• Model execution details")
-        st.write("• Failed models")
-        st.write("• Failed data quality tests")
-        st.write("• Execution warnings")
-        st.write("• Slow model detection")
-        st.write("• Model lineage")
-        st.write("• Downstream impact analysis")
-        st.write("• Troubleshooting recommendations")
-
-        st.caption(
-            "Source: Local dbt execution artifacts"
+        st.markdown(
+            """
+            - Execution summary
+            - Model execution status
+            - Failed models
+            - Failed tests
+            - Execution warnings
+            - Slow models
+            - Model lineage
+            - Execution details
+            """
         )
 
         st.caption(
-            "Integration testing pending"
+            "Source: dbt execution artifacts"
         )
 
     # ----------------------------------------------
     # Airflow monitoring
     # ----------------------------------------------
 
-    with st.expander(
-        "🌬️ Airflow Monitoring",
-        expanded=False
-    ):
+    with st.expander("🌬️ Airflow Monitoring"):
 
-        st.write("• Airflow health monitoring")
-        st.write("• DAG status monitoring")
-        st.write("• DAG execution history")
-        st.write("• Failed DAG detection")
-        st.write("• Task-level monitoring")
-        st.write("• Task retry analysis")
-        st.write("• Slow DAG detection")
-        st.write("• Failed task log analysis")
-        st.write("• Rule-based root cause analysis")
-        st.write("• Troubleshooting recommendations")
+        st.markdown(
+            """
+            - Scheduler health
+            - Metadata database health
+            - DAG monitoring
+            - DAG execution history
+            - Failed DAG runs
+            - Slow DAG runs
+            - Task execution status
+            - Task retries
+            - Task logs
+            - Root cause analysis
+            - Troubleshooting recommendations
+            """
+        )
 
         st.caption(
             "Source: Airflow REST API"
         )
 
+    # ----------------------------------------------
+    # PySpark monitoring
+    # ----------------------------------------------
+
+    with st.expander("🔥 PySpark Monitoring"):
+
+        st.markdown(
+            """
+            - Spark History Server health
+            - Application monitoring
+            - Job execution status
+            - Failed job monitoring
+            - Stage execution analysis
+            - Task execution analysis
+            - Executor metrics
+            - Executor storage memory metrics
+            - Shuffle read and write metrics
+            - Memory and disk spill analysis
+            - Potential data skew detection
+            - Slow application monitoring
+            - Error analysis
+            - Root cause analysis
+            - Troubleshooting recommendations
+            """
+        )
+
         st.caption(
-            "Integration testing pending"
+            "Source: Spark History Server REST API"
+        )
+
+        st.caption(
+            "Read-only historical monitoring. "
+            "Integration testing pending."
         )
 
     # ----------------------------------------------
     # AI capabilities
     # ----------------------------------------------
 
-    with st.expander(
-        "🤖 AI Capabilities",
-        expanded=False
-    ):
+    with st.expander("🧠 AI Capabilities"):
 
-        st.write("• LLM-based analysis")
-        st.write("• Platform identification")
-        st.write("• Hybrid intent routing")
-        st.write("• Rule-based diagnostics")
-        st.write("• Context-based recommendations")
+        st.markdown(
+            """
+            - Platform identification
+            - Intent classification
+            - Context-aware responses
+            - Deterministic tool routing
+            - Historical incident analysis
+            - Rule-based root cause analysis
+            - Troubleshooting recommendations
+            - Local LLM fallback
+            - Processing time monitoring
+            """
+        )
 
-    st.divider()
-
-    # ----------------------------------------------
-    # Upcoming integrations
-    # ----------------------------------------------
-
-    with st.expander(
-        "🚀 Upcoming Integrations",
-        expanded=False
-    ):
-
-        st.write("⏳ PySpark")
-        st.write("⏳ Advanced root cause analysis")
-        st.write("⏳ Historical performance analysis")
-        st.write("⏳ Cross-platform investigation")
-        st.write("⏳ Centralized log monitoring")
-        st.write("⏳ RAG and Vector Database")
-        st.write("⏳ MCP")
-        st.write("⏳ LangGraph Multi-Agent System")
-        st.write("⏳ Authentication and authorization")
-        st.write("⏳ Advanced security guardrails")
-        st.write("⏳ Load balancing")
-        st.write("⏳ CI/CD automation")
+        st.caption(
+            "LLM: Ollama — Llama 3"
+        )
 
     st.divider()
 
     # ----------------------------------------------
-    # Clear conversation
+    # Upcoming capabilities
+    # ----------------------------------------------
+
+    with st.expander("🚀 Upcoming Integrations"):
+
+        st.markdown(
+            """
+            - Centralized log monitoring
+            - Advanced root cause analysis
+            - Historical performance analysis
+            - Cross-platform investigation
+            - RAG knowledge base
+            - Vector database
+            - MCP tool integration
+            - LangGraph multi-agent orchestration
+            - Authentication
+            - Role-based access control
+            - Security guardrails
+            - Human approval workflow
+            - Rate limiting
+            - Load balancing
+            - Docker application deployment
+            - CI/CD integration
+            - Production monitoring
+            """
+        )
+
+    st.divider()
+
+    # ----------------------------------------------
+    # Clear chat history
     # ----------------------------------------------
 
     if st.button(
-        "Clear conversation",
+        "🗑️ Clear Conversation",
         use_container_width=True
     ):
 
         st.session_state.messages = []
+
         st.rerun()
+
+    st.caption(
+        "DataOps AI | Development Environment"
+    )
 
 
 # ==================================================
-# 8. Display previous conversation
+# 9. Display conversation history
 # ==================================================
 
 for message in st.session_state.messages:
@@ -305,47 +435,61 @@ for message in st.session_state.messages:
 
         st.markdown(message["content"])
 
-        if "metadata" in message:
-            display_metadata(message["metadata"])
+        if message["role"] == "assistant":
+
+            display_metadata(
+                message.get("metadata")
+            )
 
 
 # ==================================================
-# 9. Accept user input
+# 10. Chat input
 # ==================================================
 
 question = st.chat_input(
-    "Ask about your data pipelines...",
+    "Ask DataOps AI about your data pipelines...",
     disabled=not api_connected
 )
 
+
+# ==================================================
+# 11. Process user request
+# ==================================================
 
 if question and question.strip():
 
     question = question.strip()
 
-    st.session_state.messages.append({
-        "role": "user",
-        "content": question
-    })
+    st.session_state.messages.append(
+        {
+            "role": "user",
+            "content": question
+        }
+    )
 
     with st.chat_message("user"):
+
         st.markdown(question)
 
-    # ==============================================
-    # 10. Generate assistant response
-    # ==============================================
+    # ----------------------------------------------
+    # Assistant response
+    # ----------------------------------------------
 
     with st.chat_message("assistant"):
 
-        with st.spinner("Analyzing your question..."):
+        with st.spinner(
+            "Investigating your request..."
+        ):
 
-            start_time = time.perf_counter()
+            client_start_time = time.perf_counter()
 
             try:
 
                 response = requests.post(
                     f"{API_URL}/chat",
-                    json={"question": question},
+                    json={
+                        "question": question
+                    },
                     timeout=(5, 300)
                 )
 
@@ -353,59 +497,117 @@ if question and question.strip():
 
                 data = response.json()
 
+                client_processing_time = (
+                    time.perf_counter()
+                    - client_start_time
+                )
+
                 data["client_processing_seconds"] = round(
-                    time.perf_counter() - start_time,
+                    client_processing_time,
                     4
                 )
 
-                answer = data["answer"]
+                answer = data.get("answer")
+
+                if not isinstance(answer, str) or not answer.strip():
+
+                    raise ValueError(
+                        "Invalid answer returned by backend"
+                    )
+
+                # Display response
 
                 st.markdown(answer)
 
                 display_metadata(data)
 
-                st.session_state.messages.append({
-                    "role": "assistant",
-                    "content": answer,
-                    "metadata": data
-                })
+                # Store conversation
+
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": answer,
+                        "metadata": data
+                    }
+                )
 
             # --------------------------------------
-            # Timeout handling
+            # Request timeout
             # --------------------------------------
 
             except requests.exceptions.Timeout:
 
-                st.error(
-                    "Request timed out. Please try again."
+                error_message = (
+                    "The request exceeded the allowed "
+                    "processing time. Please retry later "
+                    "or investigate backend performance."
+                )
+
+                st.error(error_message)
+
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": error_message
+                    }
                 )
 
             # --------------------------------------
-            # Connection error handling
+            # Connection error
             # --------------------------------------
 
             except requests.exceptions.ConnectionError:
 
-                st.error(
-                    "Unable to connect to FastAPI."
+                error_message = (
+                    "Unable to connect to the DataOps AI "
+                    "backend. Verify that FastAPI is running."
+                )
+
+                st.error(error_message)
+
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": error_message
+                    }
                 )
 
             # --------------------------------------
-            # API error handling
+            # HTTP and other request errors
             # --------------------------------------
 
             except requests.exceptions.RequestException:
 
-                st.error(
-                    "API request failed. Check server logs."
+                error_message = (
+                    "The backend could not complete "
+                    "the request. Check application logs."
+                )
+
+                st.error(error_message)
+
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": error_message
+                    }
                 )
 
             # --------------------------------------
-            # Invalid response handling
+            # Invalid response
             # --------------------------------------
 
-            except (ValueError, KeyError, TypeError):
+            except ValueError:
 
-                st.error(
-                    "Unexpected response from the API."
+                error_message = (
+                    "The backend returned an invalid "
+                    "response. Check the API response format."
+                )
+
+                st.error(error_message)
+
+                st.session_state.messages.append(
+                    {
+                        "role": "assistant",
+                        "content": error_message
+                    }
                 )

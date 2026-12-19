@@ -1,5 +1,5 @@
-
 import re
+from typing import Optional
 
 
 PLATFORM_PATTERNS = {
@@ -10,9 +10,25 @@ PLATFORM_PATTERNS = {
 }
 
 
-def identify_platform(question: str):
+def identify_platform(question: str) -> Optional[str]:
+    """
+    Identify the platform mentioned in a user question.
 
-    question = question.lower()
+    Supported platforms:
+        - Snowflake
+        - PySpark / Spark
+        - dbt
+        - Airflow
+
+    Returns:
+        Platform name if exactly one platform is detected.
+        None if no platform or multiple platforms are detected.
+    """
+
+    if not question or not isinstance(question, str):
+        return None
+
+    question = question.strip().lower()
 
     platforms = [
         platform
