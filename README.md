@@ -10,7 +10,7 @@
 
 DataOps AI is an intelligent data pipeline troubleshooting assistant designed to help Data Engineers investigate pipeline failures, identify root causes, analyze historical incidents, and generate actionable recommendations.
 
-The project combines Data Engineering, Generative AI, Agentic AI, Retrieval-Augmented Generation (RAG), and Model Context Protocol (MCP) to build a centralized troubleshooting platform for:
+The project combines implemented Data Engineering and Generative AI capabilities with planned Agentic AI, Retrieval-Augmented Generation (RAG), and Model Context Protocol (MCP) integrations. Its target scope includes:
 
 - Snowflake
 - dbt
@@ -77,6 +77,37 @@ DataOps AI aims to reduce manual investigation effort by centralizing diagnostic
 - Pipeline status and error retrieval.
 - Recorded root cause retrieval.
 - AI-generated troubleshooting recommendations.
+
+---
+
+## Features
+
+| Platform | Implemented capabilities |
+|---|---|
+| SQLite | Pipeline run history, incident lookup, recorded recommendations |
+| Snowflake | Query history and query diagnostics |
+| dbt | Execution summaries and artifact-based monitoring |
+| Airflow | DAG runs, task status, retries, task logs and rule-based RCA |
+| PySpark | Application history, jobs, stages, tasks, executor metrics, shuffle metrics, slow applications and failure analysis |
+| AI | Local Ollama-based fallback for supported contextual questions |
+
+Monitoring requests use deterministic tools without unnecessary LLM calls. Unsupported operational requests are blocked by read-only routing guardrails. These guardrails are not a substitute for authentication or authorization.
+
+## Architecture
+
+```mermaid
+flowchart TD
+    U[User] --> UI[Streamlit]
+    UI --> API[FastAPI]
+    API --> R[Platform and intent routing]
+    R --> S[Snowflake tools]
+    R --> D[dbt artifact tools]
+    R --> A[Airflow REST API]
+    R --> P[Spark History Server REST API]
+    R --> DB[SQLite incident context]
+    DB --> L[Ollama fallback]
+    P --> E[Spark event logs]
+```
 
 ---
 
@@ -191,7 +222,7 @@ flowchart TD
     Q[User Question] --> I[Intent Identification]
 
     I -->|Factual Question| P[Python and SQL]
-    I -->|Complex Question| A[Agentic AI]
+    I -->|Complex Question| A[Agentic AI - planned]
 
     P --> DB[(Metadata Database)]
     A --> T[Diagnostic Tools]
@@ -329,7 +360,36 @@ dataops/
 └── README.md
 ```
 
-Some service modules are currently under local development and may not yet be available in the remote repository.
+## Repository structure
+
+Key paths (not an exhaustive repository listing):
+
+```text
+dataops/
+├── app/
+│   ├── main.py
+│   └── services/
+│       ├── chat_service.py
+│       ├── platform_service.py
+│       ├── pyspark_connection.py
+│       ├── pyspark_tools.py
+│       ├── pyspark_intent_service.py
+│       └── pyspark_service.py
+├── airflow/
+│   └── dags/sample_etl_dags.py
+├── spark/
+│   ├── docker-compose.yaml
+│   ├── conf/spark-defaults.conf
+│   ├── jobs/sample_spark_jobs.py
+│   └── event_logs/              # generated locally
+├── frontend/streamlit_app.py
+├── data/dataops.db
+└── tests/
+    ├── test_airflow_integration.py
+    └── test_pyspark_integration.py
+```
+
+The original tree above shows the foundation; the additional tree shows key current integration paths. Remote repository synchronization has not been verified.
 
 ---
 
@@ -399,7 +459,7 @@ Check available models:
 ollama list
 ```
 
-The final LLM selection is currently under evaluation.
+The current chat configuration uses Llama 3; Qwen3 remains available for benchmarking.
 
 ### 6. Initialize the Database
 
@@ -421,7 +481,51 @@ python -m app.database.seed_incidents
 
 Run the seed scripts only once on a fresh database to avoid duplicate records.
 
-### 7. Start FastAPI Backend
+### Start Spark infrastructure
+
+```powershell
+New-Item -ItemType Directory -Force spark/event_logs | Out-Null
+docker compose -f spark/docker-compose.yaml up -d
+docker compose -f spark/docker-compose.yaml ps
+```
+
+Generate sample execution history if it does not already exist:
+
+```powershell
+$jobs = @('orders_etl','customer_etl','payment_etl','sales_etl','product_etl','inventory_etl')
+foreach ($job in $jobs) {
+    docker exec dataops-spark-runner /opt/spark/bin/spark-submit /opt/spark/jobs/sample_spark_jobs.py --job $job
+    Write-Host "$job exit code: $LASTEXITCODE"
+}
+```
+
+Customer and payment jobs intentionally fail. Allow the History Server to discover completed event logs, then verify:
+
+```powershell
+$apps = Invoke-RestMethod http://127.0.0.1:18080/api/v1/applications
+$apps | Select-Object id,name
+```
+
+### Start backend
+
+In the backend terminal, configure the existing credentials securely:
+
+```powershell
+$env:SPARK_HISTORY_URL='http://127.0.0.1:18080'
+$env:AIRFLOW_BASE_URL='http://127.0.0.1:8080'
+$env:AIRFLOW_USERNAME='dataops_monitor'
+$secure = Read-Host 'Airflow password' -AsSecureString
+$env:AIRFLOW_PASSWORD=[System.Net.NetworkCredential]::new('', $secure).Password
+Remove-Variable secure
+$secure = Read-Host 'Snowflake private key passphrase' -AsSecureString
+$env:SNOWFLAKE_KEY_PASSPHRASE=[System.Net.NetworkCredential]::new('', $secure).Password
+Remove-Variable secure
+python -m uvicorn app.main:app --reload --port 8000
+```
+
+The existing Snowflake key configuration and Airflow user must already be provisioned. Environment variables are scoped to the terminal process.
+
+### 7. Start FastAPI Backend (if not already running)
 
 ```bash
 python -m uvicorn app.main:app --reload --port 8000
@@ -485,7 +589,7 @@ python -c "from app.services.chat_service import process_chat; import json; prin
 
 The example uses synthetic incident data. It is not a verified production diagnosis.
 
-The context-aware service is currently tested independently before integration with the main chat endpoint.
+The context-aware service is integrated with the main chat endpoint. Full SQLite/LLM regression testing remains pending.
 
 ---
 
@@ -531,6 +635,88 @@ The latency improvement does not yet represent a validated improvement in overal
 - Request timeouts.
 - Response validation.
 - LLM evaluation.
+
+---
+
+## Demonstrated troubleshooting scenarios
+
+| Pipeline | Scenario | Outcome |
+|---|---|---|
+| orders_etl | Normal Spark processing | Success |
+| customer_etl | NULL customer ID | Intentional failure; data quality RCA verified |
+| payment_etl | Simulated payment exception | Intentional failure; RCA verified |
+| sales_etl | Slow partition processing | Success |
+| product_etl | Skewed join workload | Success; positive skew detection still unverified |
+| inventory_etl | Shuffle-heavy aggregation | Success; shuffle metrics verified |
+
+Example questions for documentation and manual testing (not hardcoded UI suggestions):
+
+- Is Spark healthy?
+- Why did customer_etl fail in Spark?
+- Show Spark shuffle metrics for inventory_etl.
+- Show latest dbt execution summary.
+- Show recent Snowflake queries.
+- Is Airflow healthy?
+
+## Validation results
+
+Recorded local results as of December 19, 2026:
+
+| Test suite | Result |
+|---|---|
+| Spark sample executions | 6/6 expected outcomes |
+| Spark History Server discovery | 6/6 applications |
+| PySpark integration | 37/37 passed in two runs |
+| Airflow integration | 29/29 passed at previous milestone; full regression after Spark changes pending confirmation |
+| Streamlit smoke tests | 5/5 requests across four platforms |
+
+The PySpark suite covers 19 direct test groups, 12 API cases, 3 guardrail cases and 3 cross-platform regression cases. The skew test returned zero analyzed stages, so passing the suite does not prove skew detection works.
+
+Run tests in a separate activated terminal while the backend and platform services are running:
+
+```powershell
+$env:SPARK_HISTORY_URL='http://127.0.0.1:18080'
+python tests/test_pyspark_integration.py
+# Set AIRFLOW_BASE_URL, AIRFLOW_USERNAME and AIRFLOW_PASSWORD in this terminal too.
+python tests/test_airflow_integration.py
+```
+
+Observed Streamlit API processing times: dbt 4.9 ms, Airflow health 32.5 ms, Spark slow applications 56.8 ms, Spark health 358.5 ms, Snowflake history 4.31 s. All five used zero LLM processing time. These are local observations, not production benchmarks or SLAs.
+
+## Next phase: Centralized log management (planned)
+
+Reuse existing platform tools to collect operational evidence into a common structured store.
+
+```mermaid
+flowchart TD
+    S[Snowflake query history] --> C[Platform collectors]
+    D[dbt artifacts] --> C
+    A[Airflow task logs] --> C
+    P[Spark execution evidence] --> C
+    C --> N[Normalize and redact]
+    N --> I[Incremental ingestion and deduplication]
+    I --> DB[(Centralized SQLite log store)]
+    DB --> Q[Search and correlation]
+    Q --> API[FastAPI and assistant]
+    SCH[Scheduled collection] --> C
+```
+
+Proposed common event fields: event ID, platform, pipeline name, source run ID, UTC event timestamp, ingestion timestamp, severity, status, error type, sanitized message, optional correlation ID and environment. Preserve source provenance and distinguish missing data from successful collection.
+
+Planned implementation:
+
+1. Common Pydantic schema and indexed SQLite repository.
+2. Four collectors reusing existing read-only platform services.
+3. Normalization, secret redaction and payload limits.
+4. Stable event fingerprints, idempotent writes and per-source checkpoints with overlap for delayed records.
+5. Search by platform, pipeline, time, severity and run ID.
+6. Scheduled collection with retry, failure reporting and retention.
+7. FastAPI and conversational search integration.
+8. Automated tests for duplicate ingestion, redaction, missing data, delayed events and collector failures.
+
+Estimated local implementation: 3–5 hours, subject to debugging and existing service availability. SQLite is selected for local resource efficiency; production storage may use PostgreSQL, OpenSearch or Loki depending on requirements. Airflow scheduling requires an explicit connectivity and credential design because it runs in Docker while the current backend runs on Windows.
+
+Cross-platform correlation must use explicit lineage or shared correlation IDs. Matching pipeline names alone does not establish causality. Snowflake history may be delayed, dbt artifacts are snapshots, and Spark History Server exposes execution evidence rather than complete live driver logs.
 
 ---
 
@@ -614,21 +800,29 @@ MCP tools will initially support read-only diagnostic operations.
 - [ ] LLM accuracy optimization
 - [ ] LLM latency optimization
 - [ ] Duplicate incident handling
-- [ ] Context-aware API integration
-- [ ] Hybrid intent routing
+- [x] Context-aware API integration
+- [x] Hybrid intent routing
 - [ ] Response validation
 
 ### Phase 4 — Data Platform Integration
 
-- [ ] Snowflake connector
-- [ ] Snowflake query diagnostics
-- [ ] dbt artifact analysis
-- [ ] dbt model diagnostics
-- [ ] Airflow DAG diagnostics
-- [ ] Airflow task log analysis
-- [ ] PySpark event log analysis
-- [ ] Spark performance diagnostics
+- [x] Snowflake connector
+- [x] Snowflake query diagnostics
+- [x] dbt artifact analysis
+- [x] dbt model diagnostics
+- [x] Airflow DAG diagnostics
+- [x] Airflow task log analysis
+- [x] PySpark event log analysis
+- [x] Spark performance diagnostics (shuffle and duration; positive skew detection pending)
 - [ ] Streaming pipeline diagnostics
+
+### Phase 4B — Centralized Log Management (next)
+
+- [ ] Common event schema and indexed storage
+- [ ] Platform collectors, redaction and deduplication
+- [ ] Incremental collection and scheduling
+- [ ] Search, correlation and API integration
+- [ ] Automated tests
 
 ### Phase 5 — Agentic AI and RAG
 
@@ -649,14 +843,25 @@ MCP tools will initially support read-only diagnostic operations.
 - [ ] LangSmith / Langfuse tracing
 - [ ] LLM evaluation
 - [ ] Hallucination detection
-- [ ] Automated testing
+- [x] Automated testing for current integration scope; broader regression and load testing pending
 - [ ] Exception handling improvements
 - [ ] Authentication and authorization
-- [ ] Docker deployment
+- [ ] Docker application deployment
+- [ ] Load balancing and scalability
+- [ ] Rate limiting, TLS and audit logging
 - [ ] CI/CD integration
 - [ ] Technical documentation
 
 ---
+
+## Security and limitations
+
+- Local development only; Spark authentication and RPC TLS are not enabled in the current setup.
+- Read-only source access and routing guardrails are implemented for tested cases; application-level authentication, RBAC, audit logging, rate limiting and TLS remain planned.
+- Never commit `.env` files, private keys, generated event logs, sensitive database contents or raw test reports. Review `git status` and staged changes before pushing.
+- Spark slow application classification uses a fixed 15-second threshold; pipeline-specific SLAs and outcome-aware reporting are planned.
+- dbt artifact freshness, Snowflake data latency, multi-executor Spark validation and positive skew detection need further work.
+- Full frontend, SQLite/LLM regression, load and security testing remain incomplete.
 
 ## 🔐 Security and Reliability
 
@@ -738,6 +943,8 @@ GitHub: https://github.com/gautam2101
 ---
 
 ## 📌 Project Status
+
+Last updated: December 19, 2026.
 
 🚧 Active Development
 
